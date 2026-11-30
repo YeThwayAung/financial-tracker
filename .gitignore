@@ -1,0 +1,7 @@
+download-transactions.csv
+.venv
+.SDS_Store
+
+__pycache__/
+.pytest_cache/
+*.pyc
