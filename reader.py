@@ -1,59 +1,51 @@
 # Reads RBC bank statments
 
 import csv
+import os
 from collections import defaultdict
 
-transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
-totals = defaultdict(float)       # "deposits" / "purchases" -> running total
-
-with open("sample_transactions.csv", mode="r", newline="", encoding="utf-8") as file:
-  reader = csv.DictReader(file)
-
-  for row in reader:
-    CAD = row["CAD$"].strip()
-
-    if CAD:
-      amount = float(CAD)
-      description = row["Description 1"].strip()
-
-      # Purchases are negative, deposits are positive
-      kind = "deposits" if amount > 0 else "purchases"
-      amount = abs(amount)
-
-      transactions[kind].append({"description": description, "amount": amount})
-      totals[kind] += amount
+from categorizer import filter_by_category, print_category_report
 
 
-print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
-print("------------")
-print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
-print("------------")
+def read_transactions(path):
+  """Read the CSV and return (transactions, totals), grouped into "deposits" and "purchases"."""
+  transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
+  totals = defaultdict(float)       # "deposits" / "purchases" -> running total
 
-#user input category 
-category = input("Enter a category to search for: ").strip().upper()
+  with open(path, mode="r", newline="", encoding="utf-8") as file:
+    reader = csv.DictReader(file)
 
-#Get deposits and purchases that match the category
-matching = defaultdict(list)
-category_totals = defaultdict(float)
+    for row in reader:
+      CAD = row["CAD$"].strip()
 
-for kind, items in transactions.items():
-  for item in items:
-    if category in item["description"].upper():
-      matching[kind].append(item)
-      category_totals[kind] += item["amount"]
+      if CAD:
+        amount = float(CAD)
+        description = row["Description 1"].strip()
 
-print(f"\nDeposits matching '{category}':")
-for item in matching["deposits"]:
-  print(f"  {item['description']}: ${item['amount']:.2f}")
+        # Purchases are negative, deposits are positive
+        kind = "deposits" if amount > 0 else "purchases"
+        amount = abs(amount)
 
-print(f"\nPurchases matching '{category}':")
-for item in matching["purchases"]:
-  print(f"  {item['description']}: ${item['amount']:.2f}")
+        transactions[kind].append({"description": description, "amount": amount})
+        totals[kind] += amount
 
-category_deposited = round(category_totals["deposits"], 2)
-category_spent = round(category_totals["purchases"], 2)
+  return transactions, totals
 
-print("------------")
-print(f"Total CAD deposited for '{category}': ${category_deposited:.2f}")
-print(f"Total CAD spent for '{category}': ${category_spent:.2f}")
-print(f"Net for '{category}': ${category_deposited - category_spent:.2f}")
+
+def main():
+  transactions, totals = read_transactions(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample_transactions.csv"))
+
+  print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
+  print("------------")
+  print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
+  print("------------")
+
+  #user input category
+  category = input("Enter a category to search for: ")
+
+  matching, category_totals = filter_by_category(transactions, category)
+  print_category_report(category, matching, category_totals)
+
+
+if __name__ == "__main__":
+  main()
