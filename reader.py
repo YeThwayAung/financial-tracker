@@ -1,9 +1,10 @@
 # Reads RBC bank statments
 
 import csv
+from collections import defaultdict
 
-deposits = []
-purchases = []
+transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
+totals = defaultdict(float)       # "deposits" / "purchases" -> running total
 
 with open("sample_transactions.csv", mode="r", newline="", encoding="utf-8") as file:
   reader = csv.DictReader(file)
@@ -14,40 +15,43 @@ with open("sample_transactions.csv", mode="r", newline="", encoding="utf-8") as 
     if CAD:
       amount = float(CAD)
       description = row["Description 1"].strip()
-      
-      if amount > 0: # Purchases are negative, therefore this appends depodits
-        deposits.append({"description": description, "amount": amount})
 
-      else:
-        amount = abs(float(CAD))
-        purchases.append({"description": description, "amount": amount})
+      # Purchases are negative, deposits are positive
+      kind = "deposits" if amount > 0 else "purchases"
+      amount = abs(amount)
+
+      transactions[kind].append({"description": description, "amount": amount})
+      totals[kind] += amount
 
 
-total_spent = sum(item["amount"] for item in purchases).__round__(2)
-total_deposited = sum(item["amount"] for item in deposits).__round__(2)
-
-print(f"Total CAD spent: ${total_spent}")
+print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
 print("------------")
-print(f"Total CAD deposited: ${total_deposited}")
+print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
 print("------------")
 
 #user input category 
 category = input("Enter a category to search for: ").strip().upper()
 
 #Get deposits and purchases that match the category
-matching_deposits = [item for item in deposits if category in item["description"].upper()]
-matching_purchases = [item for item in purchases if category in item["description"].upper()]
+matching = defaultdict(list)
+category_totals = defaultdict(float)
+
+for kind, items in transactions.items():
+  for item in items:
+    if category in item["description"].upper():
+      matching[kind].append(item)
+      category_totals[kind] += item["amount"]
 
 print(f"\nDeposits matching '{category}':")
-for item in matching_deposits:
+for item in matching["deposits"]:
   print(f"  {item['description']}: ${item['amount']:.2f}")
 
 print(f"\nPurchases matching '{category}':")
-for item in matching_purchases:
+for item in matching["purchases"]:
   print(f"  {item['description']}: ${item['amount']:.2f}")
 
-category_deposited = round(sum(item["amount"] for item in matching_deposits), 2)
-category_spent = round(sum(item["amount"] for item in matching_purchases), 2)
+category_deposited = round(category_totals["deposits"], 2)
+category_spent = round(category_totals["purchases"], 2)
 
 print("------------")
 print(f"Total CAD deposited for '{category}': ${category_deposited:.2f}")
