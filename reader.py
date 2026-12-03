@@ -3,8 +3,9 @@
 import csv
 import os
 from collections import defaultdict
+from datetime import datetime
 
-from categorizer import filter_by_category, print_category_report
+from categorizer import all_categories, get_category, search_by_category, search_by_date
 
 
 def read_transactions(path):
@@ -21,15 +22,42 @@ def read_transactions(path):
       if CAD:
         amount = float(CAD)
         description = row["Description 1"].strip()
+        date = datetime.strptime(row["Transaction Date"].strip(), "%m/%d/%Y").date()
 
         # Purchases are negative, deposits are positive
         kind = "deposits" if amount > 0 else "purchases"
         amount = abs(amount)
 
-        transactions[kind].append({"description": description, "amount": amount})
+        transactions[kind].append({
+          "date": date,
+          "description": description,
+          "amount": amount,
+          "category": get_category(description),
+        })
         totals[kind] += amount
 
   return transactions, totals
+
+
+def ask_month():
+  """Keep asking until the user enters a valid month like 9/2026. Returns (year, month)."""
+  while True:
+    text = input("Enter a month (MM/YYYY, e.g. 9/2026): ").strip()
+    try:
+      parsed = datetime.strptime(text, "%m/%Y")
+      return parsed.year, parsed.month
+    except ValueError:
+      print("Invalid month, try again.")
+
+
+def ask_date():
+  """Keep asking until the user enters a valid date like 9/3/2026."""
+  while True:
+    text = input("Enter a date (MM/DD/YYYY, e.g. 9/3/2026): ").strip()
+    try:
+      return datetime.strptime(text, "%m/%d/%Y").date()
+    except ValueError:
+      print("Invalid date, try again.")
 
 
 def main():
@@ -40,11 +68,19 @@ def main():
   print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
   print("------------")
 
-  #user input category
-  category = input("Enter a category to search for: ")
+  print("Search by:")
+  print("  1. Category (for a month)")
+  print("  2. Date")
+  choice = input("Choose 1 or 2: ").strip()
 
-  matching, category_totals = filter_by_category(transactions, category)
-  print_category_report(category, matching, category_totals)
+  if choice == "1":
+    category = input(f"Enter a category ({', '.join(all_categories())}): ")
+    year, month = ask_month()
+    search_by_category(transactions, category, year, month)
+  elif choice == "2":
+    search_by_date(transactions, ask_date())
+  else:
+    print("Invalid choice.")
 
 
 if __name__ == "__main__":
