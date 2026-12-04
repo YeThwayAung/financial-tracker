@@ -1,6 +1,8 @@
 download-transactions.csv
 .venv
-.SDS_Store
+.DS_Store
+credentials.json
+
 
 __pycache__/
 .pytest_cache/
