@@ -1,10 +1,13 @@
 #Needs real life testing still
 #pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib
+from datetime import datetime
 from pathlib import Path
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
+
+from categorizer import get_category
 
 spreadsheet_id = "1-3FZFqmqwJUvteMzXYXlHu2s2lLof2bj4CZYFZAWZBk"
 
@@ -13,7 +16,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets.readonly"
 ]
 
-RANGE = "Transactions!A2:E"
+RANGE = "Transactions!A2:D"
 
 def authenticate():
     creds = None
@@ -37,7 +40,7 @@ def authenticate():
     return creds
 
 
-def get_transactions():
+def get_transactions(transactions, totals):
     creds = authenticate()
 
     service = build("sheets", "v4", credentials=creds)
@@ -49,21 +52,34 @@ def get_transactions():
     ).execute()
     # End of AI snippet
 
-    transactions = []
-
     for row in response.get("values", []):
-        row = (row + [""] * 5)[:5]
+        row = (row + [""] * 4)[:4]
 
-        date, merchant, amount, card, raw = row
-        amount = float(amount)
+        date, merchant, amount, card = row
 
-        transactions.append({"date": date, "merchant": merchant, "amount": amount, "card": card, "source": "apple_wallet"})
+        amount = round(float(amount), 2)
+        description = merchant.strip()
+        date = datetime.strptime(date.strip(), "%m/%d/%Y").date() #has date problem needs to be fixed
+        category = get_category(description)
 
-    return transactions
+        transaction = {
+        "date": date,
+        "description": description,
+        "amount": amount,
+        "category": category,
+        "bank": "Apple Pay",
+        "account type": card
+        }
+
+        kind = "purchases" # test how deposits vs purchases work for apple pay
+        transactions[kind].append(transaction)
+        totals[kind] += amount
+    return transactions, totals
 
 
-if __name__ == "__main__":
-    transactions = get_transactions()
+# for testing
+# if __name__ == "__main__":
+#     transactions = get_transactions()
 
-    for row in transactions:
-        print(row["date"], row["merchant"], f'{row["amount"]:.2f}', row["card"])
+#     for row in transactions:
+#         print(row["date"], row["merchant"], f'{row["amount"]:.2f}', row["card"])

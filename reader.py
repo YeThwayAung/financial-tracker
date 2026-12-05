@@ -4,6 +4,7 @@ import csv
 import os
 from collections import defaultdict
 from datetime import datetime
+from applepay import get_transactions
 
 from categorizer import all_categories, get_category, search_by_category, search_by_date
 
@@ -106,6 +107,9 @@ def read_transactions(path):
 
     else:
       raise ValueError(f"Error")
+
+  get_transactions(transactions, totals)
+  
   return transactions, totals
 
 
