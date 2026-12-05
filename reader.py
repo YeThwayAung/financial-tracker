@@ -7,81 +7,120 @@ from datetime import datetime
 
 from categorizer import all_categories, get_category, search_by_category, search_by_date
 
+def detect_bank(fieldnames):
+
+  header_set = set(fieldnames or [])
+  if {"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$",} <= header_set:
+    return "RBC"
+  elif {"Date","Transaction","Name","Memo","Amount"} <= header_set:
+    return "Tangerine"
+  else:
+    return "Unknown"
+
+def create_transaction(date, description, amount, category, bank, account_type=None):
+  transaction = {
+    "date": date,
+    "description": description,
+    "amount": amount,
+    "category": category,
+    "bank": bank,
+  }
+  if account_type:
+    transaction["account type"] = account_type
+  return transaction
+
+def rbc(reader, transactions, totals):
+
+  for row in reader:
+    CAD = row["CAD$"].strip()
+
+    if CAD:
+      amount = float(CAD)
+      description = row["Description 1"].strip()
+      date = datetime.strptime(row["Transaction Date"].strip(), "%m/%d/%Y").date()
+
+      # Purchases are negative, deposits are positive
+      kind = "deposits" if amount > 0 else "purchases"
+      amount = abs(amount)
+
+  
+      temp_transaction = create_transaction(date, description, amount, get_category(description), "RBC", row["Account Type"])  
+      transactions[kind].append(temp_transaction)
+      totals[kind] += amount
+
+  return transactions, totals
+
+def tangerine(reader, transactions, totals):
+
+  for row in reader:
+
+    amount = float(row["Amount"].strip())
+    description = row["Memo"].strip()
+    date = datetime.strptime(row["Date"].strip(), "%m/%d/%Y").date()
+
+    # Purchases are negative, deposits are positive
+    kind = "deposits" if amount > 0 else "purchases"
+    amount = abs(amount)
+
+    temp_transaction = create_transaction(date, description, amount, get_category(description), "Tangerine")
+    transactions[kind].append(temp_transaction)
+    totals[kind] += amount
+
+  return transactions, totals
+
+
+def unknown_bank(reader, transactions, totals):
+#test for non rbc/tangerine banks
+  for row in reader:
+    amount = row.get("Amount") or row.get("amount")or row.get("CAD$") or row.get("$CAD") or row.get("$")
+    if amount:
+      amount = float(amount)
+      print(amount) #TEST TO FIX
+    else:
+      raise ValueError("No found amounts")
+  return ValueError("TEST") #TEST TO FIX
+
 
 def read_transactions(path):
   """Read the CSV and return (transactions, totals), grouped into "deposits" and "purchases"."""
   transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
   totals = defaultdict(float)       # "deposits" / "purchases" -> running total
 
-  with open(path, mode="r", newline="", encoding="utf-8") as file:
+  with open(path, mode="r", newline="", encoding="utf-8-sig") as file:
     reader = csv.DictReader(file)
 
-    for row in reader:
-      CAD = row["CAD$"].strip()
+    print("headers", (reader.fieldnames)) #test
 
-      if CAD:
-        amount = float(CAD)
-        description = row["Description 1"].strip()
-        date = datetime.strptime(row["Transaction Date"].strip(), "%m/%d/%Y").date()
+    bank = detect_bank(reader.fieldnames)
 
-        # Purchases are negative, deposits are positive
-        kind = "deposits" if amount > 0 else "purchases"
-        amount = abs(amount)
+    print(f"Detected bank: {bank}") #test
 
-        transactions[kind].append({
-          "date": date,
-          "description": description,
-          "amount": amount,
-          "category": get_category(description),
-        })
-        totals[kind] += amount
+    if bank == "RBC":
+      transactions, totals = rbc(reader, transactions, totals)
 
+    elif bank == "Tangerine":
+      transactions, totals = tangerine(reader, transactions, totals)
+
+    elif bank == "Unknown":
+      transactions, totals = unknown_bank(reader, transactions, totals)
+
+    else:
+      raise ValueError(f"Error")
   return transactions, totals
 
 
-def ask_month():
-  """Keep asking until the user enters a valid month like 9/2026. Returns (year, month)."""
-  while True:
-    text = input("Enter a month (MM/YYYY, e.g. 9/2026): ").strip()
-    try:
-      parsed = datetime.strptime(text, "%m/%Y")
-      return parsed.year, parsed.month
-    except ValueError:
-      print("Invalid month, try again.")
 
-
-def ask_date():
-  """Keep asking until the user enters a valid date like 9/3/2026."""
-  while True:
-    text = input("Enter a date (MM/DD/YYYY, e.g. 9/3/2026): ").strip()
-    try:
-      return datetime.strptime(text, "%m/%d/%Y").date()
-    except ValueError:
-      print("Invalid date, try again.")
-
-
-def main():
-  transactions, totals = read_transactions(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample_transactions.csv"))
-
-  print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
-  print("------------")
-  print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
-  print("------------")
-
-  print("Search by:")
-  print("  1. Category (for a month)")
-  print("  2. Date")
-  choice = input("Choose 1 or 2: ").strip()
-
-  if choice == "1":
-    category = input(f"Enter a category ({', '.join(all_categories())}): ")
-    year, month = ask_month()
-    search_by_category(transactions, category, year, month)
-  elif choice == "2":
-    search_by_date(transactions, ask_date())
-  else:
-    print("Invalid choice.")
-
+#moved logic to main.py
 
 if __name__ == "__main__":
-  main()
+  # FIX reads each csv twice, isn't reading the .CSV file from tang.
+  csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
+  for csv_file in os.listdir(csv_folder):
+    if csv_file.endswith(".csv" or ".CSV"):
+      path = os.path.join(csv_folder, csv_file)
+      transactions, totals = read_transactions(path)
+      print(f"File: {csv_file}")
+      print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
+      print("------------")
+      print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
+      print("------------")

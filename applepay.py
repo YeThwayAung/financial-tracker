@@ -1,5 +1,5 @@
 #Needs real life testing still
-#test
+#pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib
 from pathlib import Path
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -45,7 +45,7 @@ def get_transactions():
     response = service.spreadsheets().values().get(
         spreadsheetId=spreadsheet_id,
         range=RANGE,
-        valueRenderOption="UNFORMATTED_VALUE"
+        valueRenderOption="FORMATTED_VALUE"
     ).execute()
     # End of AI snippet
 
@@ -57,7 +57,7 @@ def get_transactions():
         date, merchant, amount, card, raw = row
         amount = float(amount)
 
-        transactions.append({"date": str(date), "merchant": merchant, "amount": amount, "card": card, "raw_transaction_test": raw, "source": "apple_wallet"})
+        transactions.append({"date": date, "merchant": merchant, "amount": amount, "card": card, "source": "apple_wallet"})
 
     return transactions
 
@@ -66,5 +66,4 @@ if __name__ == "__main__":
     transactions = get_transactions()
 
     for row in transactions:
-        print(row["date"], row["merchant"], f'{row["amount"]:.2f}', row["card"], row["raw_transaction_test"]
-        )
+        print(row["date"], row["merchant"], f'{row["amount"]:.2f}', row["card"])

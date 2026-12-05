@@ -1,8 +1,12 @@
 download-transactions.csv
+download-transactions2.csv
+xxxx7562.CSV
+
+credentials.json
+token.json
+
 .venv
 .DS_Store
-credentials.json
-
 
 __pycache__/
 .pytest_cache/
