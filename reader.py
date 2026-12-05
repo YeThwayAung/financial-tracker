@@ -115,16 +115,3 @@ def read_transactions(path):
 
 
 #moved logic to main.py
-
-if __name__ == "__main__":
-  # FIX reads each csv twice, isn't reading the .CSV file from tang.
-  csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
-  for csv_file in os.listdir(csv_folder):
-    if csv_file.endswith(".csv" or ".CSV"):
-      path = os.path.join(csv_folder, csv_file)
-      transactions, totals = read_transactions(path)
-      print(f"File: {csv_file}")
-      print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
-      print("------------")
-      print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
-      print("------------")

@@ -25,26 +25,30 @@ def ask_date():
       print("Invalid date, try again.")
 
 def main():
-  transactions, totals = read_transactions(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample_transactions.csv"))
+    csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv" or "CSV") #still doesn't open tang. csv
+    for csv_file in os.listdir(csv_folder):
+        if csv_file.endswith(".csv" or ".CSV"):
+            path = os.path.join(csv_folder, csv_file)
+            transactions, totals = read_transactions(path)
+            print(f"File: {csv_file}")
+            print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
+            print("------------")
+            print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
+            print("------------")
 
-  print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
-  print("------------")
-  print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
-  print("------------")
+    print("Search by:")
+    print("  1. Category (for a month)")
+    print("  2. Date")
+    choice = input("Choose 1 or 2: ").strip()
 
-  print("Search by:")
-  print("  1. Category (for a month)")
-  print("  2. Date")
-  choice = input("Choose 1 or 2: ").strip()
-
-  if choice == "1":
-    category = input(f"Enter a category ({', '.join(all_categories())}): ")
-    year, month = ask_month()
-    search_by_category(transactions, category, year, month)
-  elif choice == "2":
-    search_by_date(transactions, ask_date())
-  else:
-    print("Invalid choice.")
+    if choice == "1":
+        category = input(f"Enter a category ({', '.join(all_categories())}): ")
+        year, month = ask_month()
+        search_by_category(transactions, category, year, month)
+    elif choice == "2":
+        search_by_date(transactions, ask_date())
+    else:
+        print("Invalid choice.")
 
 
 if __name__ == "__main__":

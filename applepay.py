@@ -59,7 +59,8 @@ def get_transactions(transactions, totals):
 
         amount = round(float(amount), 2)
         description = merchant.strip()
-        date = datetime.strptime(date.strip(), "%m/%d/%Y").date() #has date problem needs to be fixed
+        # date = datetime.strptime(date.strip(), "%m/%d/%Y").date() #has date problem needs to be fixed
+        date = datetime.now().date() #temp
         category = get_category(description)
 
         transaction = {
