@@ -1,4 +1,4 @@
-from reader import read_transactions
+from reader import load_all_transactions
 from categorizer import all_categories, get_category, search_by_category, search_by_date
 
 import os
@@ -25,7 +25,9 @@ def ask_date():
       print("Invalid date, try again.")
 
 def main():
-  transactions, totals = read_transactions(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample_transactions.csv"))
+  # Reads every bank CSV in the csv/ folder, plus Apple Pay from Google Sheets
+  csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
+  transactions, totals = load_all_transactions(csv_folder)
 
   print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
   print("------------")

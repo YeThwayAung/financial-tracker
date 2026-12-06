@@ -71,21 +71,20 @@ def tangerine(reader, transactions, totals):
 
 
 def unknown_bank(reader, transactions, totals):
-#test for non rbc/tangerine banks
-  for row in reader:
-    amount = row.get("Amount") or row.get("amount")or row.get("CAD$") or row.get("$CAD") or row.get("$")
-    if amount:
-      amount = float(amount)
-      print(amount) #TEST TO FIX
-    else:
-      raise ValueError("No found amounts")
-  return ValueError("TEST") #TEST TO FIX
+  """Skip CSVs from banks we don't support yet, without crashing the program."""
+  print("Unrecognized bank format, skipping this file (supported: RBC, Tangerine).")
+  return transactions, totals
 
 
-def read_transactions(path):
-  """Read the CSV and return (transactions, totals), grouped into "deposits" and "purchases"."""
-  transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
-  totals = defaultdict(float)       # "deposits" / "purchases" -> running total
+def read_transactions(path, transactions=None, totals=None):
+  """Read one CSV and add its rows to (transactions, totals), grouped into "deposits" and "purchases".
+
+  Pass in existing transactions/totals to combine several files; leave them out to start fresh.
+  """
+  if transactions is None:
+    transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
+  if totals is None:
+    totals = defaultdict(float)       # "deposits" / "purchases" -> running total
 
   with open(path, mode="r", newline="", encoding="utf-8-sig") as file:
     reader = csv.DictReader(file)
@@ -108,19 +107,31 @@ def read_transactions(path):
     else:
       raise ValueError(f"Error")
 
-  get_transactions(transactions, totals)
-  
   return transactions, totals
 
+
+def load_all_transactions(csv_folder):
+  """Read every CSV in csv_folder, then add the Apple Pay transactions once."""
+  transactions = defaultdict(list)
+  totals = defaultdict(float)
+
+  for csv_file in sorted(os.listdir(csv_folder)):
+    if csv_file.lower().endswith(".csv"):  # matches .csv and .CSV
+      read_transactions(os.path.join(csv_folder, csv_file), transactions, totals)
+
+  # Apple Pay comes from Google Sheets, not a CSV, so only add it once
+  get_transactions(transactions, totals)
+
+  return transactions, totals
 
 
 #moved logic to main.py
 
 if __name__ == "__main__":
-  # FIX reads each csv twice, isn't reading the .CSV file from tang.
+  # Prints totals for each CSV file separately (Apple Pay not included)
   csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
   for csv_file in os.listdir(csv_folder):
-    if csv_file.endswith(".csv" or ".CSV"):
+    if csv_file.lower().endswith(".csv"):  # matches .csv and .CSV
       path = os.path.join(csv_folder, csv_file)
       transactions, totals = read_transactions(path)
       print(f"File: {csv_file}")
