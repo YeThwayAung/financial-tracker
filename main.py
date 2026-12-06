@@ -25,16 +25,14 @@ def ask_date():
       print("Invalid date, try again.")
 
 def main():
-    csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv" or "CSV") #still doesn't open tang. csv
-    for csv_file in os.listdir(csv_folder):
-        if csv_file.endswith(".csv" or ".CSV"):
-            path = os.path.join(csv_folder, csv_file)
-            transactions, totals = read_transactions(path)
-            print(f"File: {csv_file}")
-            print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
-            print("------------")
-            print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
-            print("------------")
+    # Reads every bank CSV in the csv/ folder (.csv and .CSV), plus Apple Pay from Google Sheets once
+    csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
+    transactions, totals = load_all_transactions(csv_folder)
+
+    print(f"Total CAD spent: ${totals['purchases']:.2f}")
+    print("------------")
+    print(f"Total CAD deposited: ${totals['deposits']:.2f}")
+    print("------------")
 
     print("Search by:")
     print("  1. Category (for a month)")
