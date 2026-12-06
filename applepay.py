@@ -1,6 +1,6 @@
-#Needs real life testing still
 #pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib
-from datetime import datetime
+from collections import defaultdict
+from datetime import datetime, time
 from pathlib import Path
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -40,7 +40,18 @@ def authenticate():
     return creds
 
 
-def get_transactions(transactions, totals):
+def parse_sheet_date(raw_val: str):
+    cleaned = raw_val.strip()
+    if not cleaned:
+        return None  # Handles blank cells like the TEST row
+    for fmt in ("%m/%d/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(cleaned, fmt).date()
+        except ValueError:
+            continue
+    raise ValueError(f"Unrecognized date format: {cleaned!r}")
+
+def get_transactions():
     creds = authenticate()
 
     service = build("sheets", "v4", credentials=creds)
@@ -52,19 +63,27 @@ def get_transactions(transactions, totals):
     ).execute()
     # End of AI snippet
 
+    transactions = defaultdict(list)  
+    totals = defaultdict(float)   
+
     for row in response.get("values", []):
         row = (row + [""] * 4)[:4]
 
-        date, merchant, amount, card = row
+        raw_date, merchant, amount, card = row
 
         amount = round(float(amount), 2)
         description = merchant.strip()
-        # date = datetime.strptime(date.strip(), "%m/%d/%Y").date() #has date problem needs to be fixed
-        date = datetime.now().date() #temp
+
+        # 1. Get a true datetime.date object (falls back to today if cell is blank) (AI)
+        parsed_date = parse_sheet_date(raw_date) or datetime.now().date()
+
+        # 2. Format as M/D/Y string ("12/03/2026") if you need it stored in that exact layout (AI)
+        mdy_date = parsed_date.strftime("%m/%d/%Y")
+
         category = get_category(description)
 
         transaction = {
-        "date": date,
+        "date": mdy_date,
         "description": description,
         "amount": amount,
         "category": category,
@@ -76,11 +95,3 @@ def get_transactions(transactions, totals):
         transactions[kind].append(transaction)
         totals[kind] += amount
     return transactions, totals
-
-
-# for testing
-# if __name__ == "__main__":
-#     transactions = get_transactions()
-
-#     for row in transactions:
-#         print(row["date"], row["merchant"], f'{row["amount"]:.2f}', row["card"])

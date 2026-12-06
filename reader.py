@@ -90,8 +90,6 @@ def read_transactions(path):
   with open(path, mode="r", newline="", encoding="utf-8-sig") as file:
     reader = csv.DictReader(file)
 
-    print("headers", (reader.fieldnames)) #test
-
     bank = detect_bank(reader.fieldnames)
 
     print(f"Detected bank: {bank}") #test
@@ -107,8 +105,6 @@ def read_transactions(path):
 
     else:
       raise ValueError(f"Error")
-
-  get_transactions(transactions, totals)
   
   return transactions, totals
 
