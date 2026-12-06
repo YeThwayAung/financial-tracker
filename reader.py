@@ -126,16 +126,3 @@ def load_all_transactions(csv_folder):
 
 
 #moved logic to main.py
-
-if __name__ == "__main__":
-  # Prints totals for each CSV file separately (Apple Pay not included)
-  csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
-  for csv_file in os.listdir(csv_folder):
-    if csv_file.lower().endswith(".csv"):  # matches .csv and .CSV
-      path = os.path.join(csv_folder, csv_file)
-      transactions, totals = read_transactions(path)
-      print(f"File: {csv_file}")
-      print(f"Total CAD spent: ${round(totals['purchases'], 2)}")
-      print("------------")
-      print(f"Total CAD deposited: ${round(totals['deposits'], 2)}")
-      print("------------")
