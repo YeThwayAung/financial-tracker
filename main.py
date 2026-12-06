@@ -5,6 +5,7 @@ import os
 from applepay import get_transactions
 from reader import read_transactions
 from categorizer import all_categories, search_by_category, search_by_date
+from duplicates import remove_duplicates
 
 
 def ask_month():
@@ -41,14 +42,11 @@ def add_source(name, transactions, totals, all_transactions, all_totals):
     all_totals[kind] += amount
 
 
-def main():
+def load_everything():
+  """Load every bank CSV, then Apple Pay without the purchases the banks already have."""
   # Every source gets merged into these, so the searches see all transactions
   all_transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
   all_totals = defaultdict(float)       # "deposits" / "purchases" -> combined total
-
-  # Apple Pay (Google Sheets), read once
-  apple_transactions, apple_totals = get_transactions()
-  add_source("Apple Pay", apple_transactions, apple_totals, all_transactions, all_totals)
 
   # Every bank CSV in the csv/ folder (.csv and .CSV)
   csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
@@ -57,23 +55,59 @@ def main():
       transactions, totals = read_transactions(os.path.join(csv_folder, csv_file))
       add_source(f"File {csv_file}", transactions, totals, all_transactions, all_totals)
 
+  # Apple Pay (Google Sheets), read once. Banks come first so we can spot duplicates:
+  # a tap with Apple Pay is charged to a real card, so it can also be on a bank statement.
+  apple_transactions, _ = get_transactions()
+  new, duplicates = remove_duplicates(apple_transactions["purchases"], all_transactions["purchases"])
+
+  apple_transactions["purchases"] = new
+  apple_totals = defaultdict(float)
+  for kind, items in apple_transactions.items():
+    apple_totals[kind] = sum(item["amount"] for item in items)
+
+  add_source("Apple Pay", apple_transactions, apple_totals, all_transactions, all_totals)
+  if duplicates:
+    print(f"Skipped {len(duplicates)} Apple Pay purchase(s) already on a bank statement:")
+    for item in duplicates:
+      print(f"  {item['date']:%m/%d/%Y}  {item['description']}: ${item['amount']:.2f}")
+    print("------------")
+
   print(f"Complete Total CAD spent: ${all_totals['purchases']:.2f}")
   print(f"Complete Total CAD deposited: ${all_totals['deposits']:.2f}")
   print("------------")
 
-  print("Search by:")
-  print("  1. Category (for a month)")
-  print("  2. Date")
-  choice = input("Choose 1 or 2: ").strip()
+  return all_transactions, all_totals
 
-  if choice == "1":
-    category = input(f"Enter a category ({', '.join(all_categories())}): ")
-    year, month = ask_month()
-    search_by_category(all_transactions, category, year, month)
-  elif choice == "2":
-    search_by_date(all_transactions, ask_date())
-  else:
-    print("Invalid choice.")
+
+def main():
+  all_transactions, all_totals = load_everything()  # load once, then search as often as you like
+
+  while True:
+    print("\nWhat would you like to do?")
+    print("  1. Search by category (for a month)")
+    print("  2. Search by date")
+    print("  3. Show overall totals")
+    print("  q. Quit")
+
+    try:
+      choice = input("Choose 1, 2, 3 or q: ").strip().lower()
+    except (EOFError, KeyboardInterrupt):  # Ctrl+Z / Ctrl+C
+      choice = "q"
+
+    if choice == "1":
+      category = input(f"Enter a category ({', '.join(all_categories())}): ")
+      year, month = ask_month()
+      search_by_category(all_transactions, category, year, month)
+    elif choice == "2":
+      search_by_date(all_transactions, ask_date())
+    elif choice == "3":
+      print(f"\nComplete Total CAD spent: ${all_totals['purchases']:.2f}")
+      print(f"Complete Total CAD deposited: ${all_totals['deposits']:.2f}")
+    elif choice in ("q", "quit", "exit"):
+      print("Goodbye!")
+      break
+    else:
+      print("Invalid choice, please pick 1, 2, 3 or q.")
 
 
 if __name__ == "__main__":
