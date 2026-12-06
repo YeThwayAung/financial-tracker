@@ -6,12 +6,26 @@ from applepay import get_transactions
 from reader import read_transactions
 from categorizer import all_categories, search_by_category, search_by_date
 from duplicates import remove_duplicates
+from insights import compare_months, top_spending
 
 
 def ask_month():
   """Keep asking until the user enters a valid month like 9/2026. Returns (year, month)."""
   while True:
     text = input("Enter a month (MM/YYYY, e.g. 9/2026): ").strip()
+    try:
+      parsed = datetime.strptime(text, "%m/%Y")
+      return parsed.year, parsed.month
+    except ValueError:
+      print("Invalid month, try again.")
+
+
+def ask_month_or_all():
+  """Like ask_month(), but pressing Enter means "all time". Returns (year, month) or (None, None)."""
+  while True:
+    text = input("Enter a month (MM/YYYY), or press Enter for all time: ").strip()
+    if not text:
+      return None, None
     try:
       parsed = datetime.strptime(text, "%m/%Y")
       return parsed.year, parsed.month
@@ -87,10 +101,12 @@ def main():
     print("  1. Search by category (for a month)")
     print("  2. Search by date")
     print("  3. Show overall totals")
+    print("  4. Top spending (biggest purchases and categories)")
+    print("  5. Compare a month with the month before")
     print("  q. Quit")
 
     try:
-      choice = input("Choose 1, 2, 3 or q: ").strip().lower()
+      choice = input("Choose 1-5 or q: ").strip().lower()
     except (EOFError, KeyboardInterrupt):  # Ctrl+Z / Ctrl+C
       choice = "q"
 
@@ -103,11 +119,17 @@ def main():
     elif choice == "3":
       print(f"\nComplete Total CAD spent: ${all_totals['purchases']:.2f}")
       print(f"Complete Total CAD deposited: ${all_totals['deposits']:.2f}")
+    elif choice == "4":
+      year, month = ask_month_or_all()
+      top_spending(all_transactions, year, month)
+    elif choice == "5":
+      year, month = ask_month()
+      compare_months(all_transactions, year, month)
     elif choice in ("q", "quit", "exit"):
       print("Goodbye!")
       break
     else:
-      print("Invalid choice, please pick 1, 2, 3 or q.")
+      print("Invalid choice, please pick 1-5 or q.")
 
 
 if __name__ == "__main__":

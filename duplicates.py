@@ -1,7 +1,7 @@
 # Finds Apple Pay purchases that also show up on a bank statement,
 # so the same purchase isn't counted twice.
 
-import re
+import re#by claude code
 
 MAX_DAYS_APART = 2  # banks often post a tap a day or two after it happens
 
@@ -32,7 +32,7 @@ def remove_duplicates(apple_purchases, bank_purchases):
   new        -> purchases not on any bank statement (keep these)
   duplicates -> purchases already on a bank statement (skip these)
 
-  Each bank purchase can match only one Apple Pay purchase, so two real
+  Example - Each bank purchase can match only one Apple Pay purchase, so two real
   $4.85 coffees on the same day are not both thrown away.
   """
   new = []
