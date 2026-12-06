@@ -1,8 +1,11 @@
-from reader import load_all_transactions
-from categorizer import all_categories, get_category, search_by_category, search_by_date
-
-import os
+from collections import defaultdict
 from datetime import datetime
+import os
+
+from applepay import get_transactions
+from reader import read_transactions
+from categorizer import all_categories, search_by_category, search_by_date
+
 
 def ask_month():
   """Keep asking until the user enters a valid month like 9/2026. Returns (year, month)."""
@@ -24,29 +27,53 @@ def ask_date():
     except ValueError:
       print("Invalid date, try again.")
 
+
+def add_source(name, transactions, totals, all_transactions, all_totals):
+  """Print one source's totals, then merge its transactions into the combined ones."""
+  print(f"{name}:")
+  print(f"  Total CAD spent: ${totals['purchases']:.2f}")
+  print(f"  Total CAD deposited: ${totals['deposits']:.2f}")
+  print("------------")
+
+  for kind, items in transactions.items():
+    all_transactions[kind].extend(items)
+  for kind, amount in totals.items():
+    all_totals[kind] += amount
+
+
 def main():
-    # Reads every bank CSV in the csv/ folder (.csv and .CSV), plus Apple Pay from Google Sheets once
-    csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
-    transactions, totals = load_all_transactions(csv_folder)
+  # Every source gets merged into these, so the searches see all transactions
+  all_transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
+  all_totals = defaultdict(float)       # "deposits" / "purchases" -> combined total
 
-    print(f"Total CAD spent: ${totals['purchases']:.2f}")
-    print("------------")
-    print(f"Total CAD deposited: ${totals['deposits']:.2f}")
-    print("------------")
+  # Apple Pay (Google Sheets), read once
+  apple_transactions, apple_totals = get_transactions()
+  add_source("Apple Pay", apple_transactions, apple_totals, all_transactions, all_totals)
 
-    print("Search by:")
-    print("  1. Category (for a month)")
-    print("  2. Date")
-    choice = input("Choose 1 or 2: ").strip()
+  # Every bank CSV in the csv/ folder (.csv and .CSV)
+  csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
+  for csv_file in sorted(os.listdir(csv_folder)):
+    if csv_file.lower().endswith(".csv"):
+      transactions, totals = read_transactions(os.path.join(csv_folder, csv_file))
+      add_source(f"File {csv_file}", transactions, totals, all_transactions, all_totals)
 
-    if choice == "1":
-        category = input(f"Enter a category ({', '.join(all_categories())}): ")
-        year, month = ask_month()
-        search_by_category(transactions, category, year, month)
-    elif choice == "2":
-        search_by_date(transactions, ask_date())
-    else:
-        print("Invalid choice.")
+  print(f"Complete Total CAD spent: ${all_totals['purchases']:.2f}")
+  print(f"Complete Total CAD deposited: ${all_totals['deposits']:.2f}")
+  print("------------")
+
+  print("Search by:")
+  print("  1. Category (for a month)")
+  print("  2. Date")
+  choice = input("Choose 1 or 2: ").strip()
+
+  if choice == "1":
+    category = input(f"Enter a category ({', '.join(all_categories())}): ")
+    year, month = ask_month()
+    search_by_category(all_transactions, category, year, month)
+  elif choice == "2":
+    search_by_date(all_transactions, ask_date())
+  else:
+    print("Invalid choice.")
 
 
 if __name__ == "__main__":

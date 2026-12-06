@@ -4,7 +4,6 @@ import csv
 import os
 from collections import defaultdict
 from datetime import datetime
-from applepay import get_transactions
 
 from categorizer import all_categories, get_category, search_by_category, search_by_date
 
@@ -89,8 +88,6 @@ def read_transactions(path, transactions=None, totals=None):
   with open(path, mode="r", newline="", encoding="utf-8-sig") as file:
     reader = csv.DictReader(file)
 
-    print("headers", (reader.fieldnames)) #test
-
     bank = detect_bank(reader.fieldnames)
 
     print(f"Detected bank: {bank}") #test
@@ -109,20 +106,6 @@ def read_transactions(path, transactions=None, totals=None):
 
   return transactions, totals
 
-
-def load_all_transactions(csv_folder):
-  """Read every CSV in csv_folder, then add the Apple Pay transactions once."""
-  transactions = defaultdict(list)
-  totals = defaultdict(float)
-
-  for csv_file in sorted(os.listdir(csv_folder)):
-    if csv_file.lower().endswith(".csv"):  # matches .csv and .CSV
-      read_transactions(os.path.join(csv_folder, csv_file), transactions, totals)
-
-  # Apple Pay comes from Google Sheets, not a CSV, so only add it once
-  get_transactions(transactions, totals)
-
-  return transactions, totals
 
 
 #moved logic to main.py
