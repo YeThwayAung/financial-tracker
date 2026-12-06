@@ -11,7 +11,7 @@ IGNORED_WORDS = {
   "MASTERCARD", "POS", "PRE", "AUTHORIZED", "PAYMENT", "THE", "AND", "INC", "LTD", "COM",
 }
 
-
+#used claude code for this function
 def merchant_words(description):
   """Return the meaningful words in a description, e.g. "TIM HORTONS #1042" -> {"TIM", "HORTONS"}."""
   words = re.findall(r"[A-Z]+", description.upper())  # letters only, drops numbers and symbols
