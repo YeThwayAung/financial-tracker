@@ -8,6 +8,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 from categorizer import get_category
+from transaction import Transaction
 
 spreadsheet_id = "1-3FZFqmqwJUvteMzXYXlHu2s2lLof2bj4CZYFZAWZBk"
 
@@ -87,14 +88,14 @@ def get_transactions():
 
         category = get_category(description)
 
-        transaction = {
-        "date": parsed_date,  # keep a real date so the searches can compare it
-        "description": description,
-        "amount": amount,
-        "category": category,
-        "bank": "Apple Pay",
-        "account type": card
-        }
+        transaction = Transaction(
+            date=parsed_date,  # keep a real date so the searches can compare it
+            description=description,
+            amount=amount,
+            category=category,
+            bank="Apple Pay",
+            account_type=card.strip() or None,
+        )
 
         kind = "purchases" # test how deposits vs purchases work for apple pay
         transactions[kind].append(transaction)

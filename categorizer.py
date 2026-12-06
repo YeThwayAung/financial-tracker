@@ -41,26 +41,26 @@ def search_by_category(transactions, category, year, month):
     return
 
   def in_month(item):
-    return item["date"].year == year and item["date"].month == month
+    return item.in_month(year, month)
 
   purchases = [item for item in transactions["purchases"]
-               if item["category"] == category and in_month(item)]
+               if item.category == category and in_month(item)]
   deposits = [item for item in transactions["deposits"] if in_month(item)]
 
-  spent = sum(item["amount"] for item in purchases)
-  deposited = sum(item["amount"] for item in deposits)
+  spent = sum(item.amount for item in purchases)
+  deposited = sum(item.amount for item in deposits)
 
   print(f"\n'{category}' purchases in {month}/{year}:")
   if not purchases:
     print("  (none)")
   for item in purchases:
-    print(f"  {item['date']:%m/%d/%Y}  {item['description']}: ${item['amount']:.2f}")
+    print(f"  {item}")
 
   print(f"\nDeposits in {month}/{year}:")
   if not deposits:
     print("  (none)")
   for item in deposits:
-    print(f"  {item['date']:%m/%d/%Y}  {item['description']}: ${item['amount']:.2f}")
+    print(f"  {item}")
 
   print("------------")
   print(f"Total spent on '{category}': ${spent:.2f}")
@@ -75,14 +75,14 @@ def search_by_date(transactions, date):
   category_totals = defaultdict(float)  # category -> amount spent on that date
 
   for item in transactions["purchases"]:
-    if item["date"] == date:
-      by_category[item["category"]].append(item)
-      category_totals[item["category"]] += item["amount"]
+    if item.date == date:
+      by_category[item.category].append(item)
+      category_totals[item.category] += item.amount
 
   # A single day rarely has a deposit, so compare against the deposits for that whole month
-  deposited_today = sum(item["amount"] for item in transactions["deposits"] if item["date"] == date)
-  deposited_month = sum(item["amount"] for item in transactions["deposits"]
-                        if item["date"].year == date.year and item["date"].month == date.month)
+  deposited_today = sum(item.amount for item in transactions["deposits"] if item.date == date)
+  deposited_month = sum(item.amount for item in transactions["deposits"]
+                        if item.in_month(date.year, date.month))
 
   print(f"\nPurchases on {date:%m/%d/%Y}:")
   if not by_category:
@@ -91,7 +91,7 @@ def search_by_date(transactions, date):
   for category, items in by_category.items():
     print(f"\n  {category}:")
     for item in items:
-      print(f"    {item['description']}: ${item['amount']:.2f}")
+      print(f"    {item.description}: ${item.amount:.2f}")
     print(f"    Subtotal: ${category_totals[category]:.2f}", end="")
     print_share_of_deposits(category_totals[category], deposited_month, indent="  ")
 

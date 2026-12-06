@@ -77,13 +77,13 @@ def load_everything():
   apple_transactions["purchases"] = new
   apple_totals = defaultdict(float)
   for kind, items in apple_transactions.items():
-    apple_totals[kind] = sum(item["amount"] for item in items)
+    apple_totals[kind] = sum(item.amount for item in items)
 
   add_source("Apple Pay", apple_transactions, apple_totals, all_transactions, all_totals)
   if duplicates:
     print(f"Skipped {len(duplicates)} Apple Pay purchase(s) already on a bank statement:")
     for item in duplicates:
-      print(f"  {item['date']:%m/%d/%Y}  {item['description']}: ${item['amount']:.2f}")
+      print(f"  {item}")
     print("------------")
 
   print(f"Complete Total CAD spent: ${all_totals['purchases']:.2f}")

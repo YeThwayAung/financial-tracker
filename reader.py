@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from categorizer import all_categories, get_category, search_by_category, search_by_date
+from transaction import Transaction
 
 def detect_bank(fieldnames):
 
@@ -18,16 +19,8 @@ def detect_bank(fieldnames):
     return "Unknown"
 
 def create_transaction(date, description, amount, category, bank, account_type=None):
-  transaction = {
-    "date": date,
-    "description": description,
-    "amount": amount,
-    "category": category,
-    "bank": bank,
-  }
-  if account_type:
-    transaction["account type"] = account_type
-  return transaction
+  """Build a Transaction object from the parsed CSV values."""
+  return Transaction(date, description, amount, category, bank, account_type or None)
 
 def rbc(reader, transactions, totals):
 

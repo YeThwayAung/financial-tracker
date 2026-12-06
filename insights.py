@@ -25,7 +25,7 @@ def money(amount):
 
 
 def in_month(item, year, month):
-  return item["date"].year == year and item["date"].month == month
+  return item.in_month(year, month)
 
 
 def previous_month(year, month):
@@ -48,19 +48,19 @@ def top_spending(transactions, year=None, month=None, how_many=5):
     return
 
   # 1. Biggest single purchases
-  biggest = sorted(purchases, key=lambda item: item["amount"], reverse=True)[:how_many]
+  biggest = sorted(purchases, key=lambda item: item.amount, reverse=True)[:how_many]
   print(f"\nTop {len(biggest)} biggest purchases ({period}):")
   for rank, item in enumerate(biggest, start=1):
-    print(f"  {rank}. ${item['amount']:>8.2f}  {item['date']:%m/%d/%Y}  {merchant_name(item['description'])}  [{item['category']}]")
+    print(f"  {rank}. ${item.amount:>8.2f}  {item.date:%m/%d/%Y}  {merchant_name(item.description)}  [{item.category}]")
 
   # 2. Categories you spend the most on
   category_totals = defaultdict(float)  # category -> total spent
   category_counts = defaultdict(int)    # category -> number of purchases
   for item in purchases:
-    category_totals[item["category"]] += item["amount"]
-    category_counts[item["category"]] += 1
+    category_totals[item.category] += item.amount
+    category_counts[item.category] += 1
 
-  total = sum(item["amount"] for item in purchases)
+  total = sum(item.amount for item in purchases)
 
   top_categories = sorted(category_totals, key=category_totals.get, reverse=True)[:how_many]
   print(f"\nTop {len(top_categories)} categories by money spent ({period}):")
@@ -81,9 +81,9 @@ def compare_months(transactions, year, month):
   last_totals = defaultdict(float)  # category -> spent last month
   for item in transactions["purchases"]:
     if in_month(item, year, month):
-      this_totals[item["category"]] += item["amount"]
+      this_totals[item.category] += item.amount
     elif in_month(item, prev_year, prev_month):
-      last_totals[item["category"]] += item["amount"]
+      last_totals[item.category] += item.amount
 
   this_label = f"{month}/{year}"
   last_label = f"{prev_month}/{prev_year}"
@@ -98,8 +98,8 @@ def compare_months(transactions, year, month):
     print(f"  {category:<12}{money(last):>12}{money(this):>12}{describe_change(last, this):>24}")
 
   total_last, total_this = sum(last_totals.values()), sum(this_totals.values())
-  deposits_last = sum(item["amount"] for item in transactions["deposits"] if in_month(item, prev_year, prev_month))
-  deposits_this = sum(item["amount"] for item in transactions["deposits"] if in_month(item, year, month))
+  deposits_last = sum(item.amount for item in transactions["deposits"] if in_month(item, prev_year, prev_month))
+  deposits_this = sum(item.amount for item in transactions["deposits"] if in_month(item, year, month))
 
   print("  " + "-" * 60)
   print(f"  {'Total spent':<12}{money(total_last):>12}{money(total_this):>12}{describe_change(total_last, total_this):>24}")

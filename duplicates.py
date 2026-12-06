@@ -20,9 +20,9 @@ def merchant_words(description):
 
 def is_same_purchase(apple_item, bank_item):
   """True if an Apple Pay purchase and a bank purchase look like the same transaction."""
-  same_amount = abs(apple_item["amount"] - bank_item["amount"]) < 0.01
-  close_dates = abs((apple_item["date"] - bank_item["date"]).days) <= MAX_DAYS_APART
-  shared_words = merchant_words(apple_item["description"]) & merchant_words(bank_item["description"])
+  same_amount = abs(apple_item.amount - bank_item.amount) < 0.01
+  close_dates = abs((apple_item.date - bank_item.date).days) <= MAX_DAYS_APART
+  shared_words = merchant_words(apple_item.description) & merchant_words(bank_item.description)
   return same_amount and close_dates and bool(shared_words)
 
 
