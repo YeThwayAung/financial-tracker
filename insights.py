@@ -1,4 +1,4 @@
-# Spending insights: biggest purchases, favourite merchants, and month-to-month comparison
+"""Gives spending insights by ranking purchases and categories, and compare monthly spending."""
 
 import re
 from collections import defaultdict
@@ -25,6 +25,7 @@ def money(amount):
 
 
 def in_month(item, year, month):
+  """Check for items in specified month."""
   return item.in_month(year, month)
 
 

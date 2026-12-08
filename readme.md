@@ -1,32 +1,43 @@
 # Finance Tracker
 
-Project by Aayan Ahmed and YeThway Aung
+Project by Aayan Ahmed and YeThway Aung.
 
-This is a finance tracker which takes bank statments from CSV files or Apple Pay transactions using Google Sheets API and Apple Shortcuts, and generates a summary of your transactions and spending habits.
+Finance Tracker: A financial tracker project using the command line. This project takes bank statments from CSV files or Apple Pay transactions using Google Sheets API and Apple Shortcuts, and lets you generate reports based on category, date, spending, and monthly comparison.
+
+## How to run
+
+1. Use Python 3.10 or later.
+
+2. pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib
+
+3. Import a csv bank statement from RBC, Tangerine, or Scotiabank into the `csv/` folder.
+
+To use the Apple Pay function, you will need to log into your Google account (a browser window will open), which will create a 'token.json' file.
+(Note that google shows this as an unverified and unsafe app, and will not let you proceed. To test please contact Aayan Ahmed so I can add you as a test user in Google Cloud. It will still be flagged as unsafe, but you can proceed to log in.) OPTIONAL
+
+You can also: 
+1. Create your own Google Sheet, go to Extensions -> Apps Script, create a files, and paste the code from the applepay_setup folder. Deploy it as a Web App with "Anyone, even anonymous" access.
+
+2. Then need to set up Apple Shortcuts in the same way as the screenshot in the folder. The URL you add will be the Web App URL from the previous step. (Or, if it works, use this link to setup the shortcut on an iPhone: https://www.icloud.com/shortcuts/2fadbb5de01b4ee1829f48c4e63b18ac)
+
+3. Create a Google Cloud project, enable the Google Sheets API, and create an OAuth client ID for a desktop app. Download the JSON file and rename it to `credentials.json` and place it in the same folder as `main.py`. #this line is AI summarized
 
 ## Files
 
-### categorizer.py
-This file contains the logic for categorizing transactions.
-
-### reader.py
-- Opens all csv files in the csv folder on start.
-
-- read_transactions() creates a dictionary of transactions and totals for deposits and purchases.
-
-- Then it uses detect_bank() to determine which bank csv is being read (RBC, Tangerine (should also be same for Scotiabank), or other)
-
-- Then rbc(), tangerine(), or unknown_bank() is used to read and parse transactions, uses get_category() from categorizer.py to categorize purchases, and appends full transactional information to our dictionaries. (Also uses create_transaction() to reduce redundancy)
-
-- if __name__ == "__main__" -> read_transactions() -> detect_bank() -> rbc() or tangerine() or unknown_bank() -> get_category() + create_transaction() 
-
-
-### applepay.py
-- Uses Apple shortcuts app to send information to a Google Sheet. The app is setup with an automation that automatically sends transaction information to our Google Sheetwhenever a tap to pay Apple Pay transaction is made. 
-
-- The proccess uses Google Apps Script in the Google Sheet to receive data which is written to the sheet.
-
-- Google 0Auth is used to authenticate and open the Google Sheet in our Python code in applepay.py This securely asks you to login to your Google account to access the sheet. Your credentials are then stored in token.json for future use, DO NOT LEAK TOKEN.JSON (already in gitignore).
+    # AI summarized start
+- `transaction.py` defines the shared `Transaction` dataclass.
+- `reader.py` detects the bank by its CSV headers. `RBCReader` and `TangerineReader` override row parsing while sharing the `StatementReader` import flow. The import loop accepts parsers through the `RowParser` protocol. It reports invalid bank rows and continues reading the statement.
+- `transfers.py` pairs outgoing and incoming rows using amounts, dates, account information, and statement descriptions. A matched transfer or card payoff is excluded from both spending and deposits. Unmatched or ambiguous rows stay in the totals. Per-file totals are shown before matching.
+- `applepay.py` signs in with Google and reads optional Apple Pay transactions from Google Sheets.
+- `duplicates.py` matches Apple Pay purchases against bank purchases so the same purchase can be counted once.
+- `main.py` asks whether to include Apple Pay, loads the transactions, and runs the menu.
+- `categorizer.py` assigns categories using keywords and displays searches by category and date.
+- `insights.py` displays the biggest purchases, the categories with the most spending, and month-to-month comparisons.
+- `credentials.json` contains the Google OAuth app configuration for Apple Pay setup.
+- `token.json` is created after Google login and lets the app reuse that login locally.
+- `csv/sample_transactions.csv` is a fake RBC statement you can use to try the tracker.
+- `.gitignore` lists local files that Git ignores, including `token.json` and the virtual environment. #AI summarized end
+    
 
 ## Running the tests
 
@@ -39,7 +50,7 @@ python -m pip install pytest
 python -m pytest
 ```
 
-Test file(What it checks)
+##Test files: (What it checks)
 
 test_categorizer.py - get_category(), search by category, search by date 
 test_reader.py - detect_bank() and reading RBC / Tangerine / unknown CSVs 
@@ -47,16 +58,21 @@ test_duplicates.py - matching Apple Pay purchases with bank purchases
 test_insights.py - top spending, month comparison and their helpers 
 test_applepay.py - reading Apple Pay rows from a fake Google Sheet 
 test_transaction.py - the Transaction class 
+test_main.py - choosing bank-only mode, handling a missing csv folder, and keeping bank data when Apple Pay fails
+test_transfers.py - excluding matched transfers and card payments while keeping unrelated or ambiguous rows
+conftest.py - shared fake transactions and helpers used by the tests
 
 ## AI Usage
 sample_transactions.csv was generated by Google Gemini using RBC bank statement columns as an example.
 
-Lines indicated in applepay.py were generated by OpenAI ChatGPT GPT-6 and Google Gemini Hydrogen. This created the initial template for working with importing Google Sheet data into our code.
-Also used for javascript code in the Google Sheet Apps Script editor (see applepay.py above for details), and help with integration.
+Lines indicated in applepay.py were generated by OpenAI ChatGPT GPT-6 and Google Gemini Hydrogen. This created the initial template for working with importing Google Sheet data into our code. Also helped fix problems with importing the proper date format, after my method did not work
+Also used for javascript code in the Google Sheet Apps Script editor (in the script.js in the applepay_setup folder), and general help with integration.
 
 Test files in the 'tests/' folder were generated by Claude Code with only a few modifications made by the developers
 
 After creating an intial file and getting wrong results, transfers.py was generated by OpenAI ChatGPT GPT-6 to help filter transfers inbetween accounts to avoide double counting. test_transfers.py was also generated by OpenAI ChatGPT, and test_reader.py was edited by OpenAI ChatGPT.
+
+Other AI usage is tagged in the code with comments along the lines which were AI assisted.
 
 ## Sources
 

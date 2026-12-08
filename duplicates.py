@@ -1,7 +1,6 @@
-# Finds Apple Pay purchases that also show up on a bank statement,
-# so the same purchase isn't counted twice.
+"""Checks for duplicate transactions between Apple Pay and bank statements."""
 
-import re#by claude code
+import re #by claude code
 
 MAX_DAYS_APART = 2  # banks often post a tap a day or two after it happens
 

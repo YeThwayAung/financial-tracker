@@ -1,10 +1,11 @@
-# Groups and summarizes transactions by category
+"""Group and summarize transactions by category or date."""
 
 from collections import defaultdict
 
 
 # Keywords that decide which category a purchase belongs to.
 # Can add more keywords (or categories) here 
+# Made specifically for the sample_transactions.csv file for now.
 CATEGORY_KEYWORDS = {
   "Food": ["MARY BROWNS", "TIM HORTONS", "GROCERY"],
   "Utilities": ["UTILITIES"],
@@ -41,6 +42,7 @@ def search_by_category(transactions, category, year, month):
     return
 
   def in_month(item):
+    """Check for items in specified month."""
     return item.in_month(year, month)
 
   purchases = [item for item in transactions["purchases"]

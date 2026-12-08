@@ -28,14 +28,16 @@ class RowParser(Protocol):
   """Interface used by the import loop to parse rows from either bank."""
 
   def parse_row(self, row: Row) -> ParsedRow | None:
+    """Determine if a row is valid and parse it into a transaction."""
     ...
 
 
 def detect_bank(fieldnames):
+  """Checks CSV headers to check if they match supported banks."""
   headers = set(fieldnames or [])
   if RBC_HEADERS <= headers:
     return "RBC"
-  if TANGERINE_HEADERS <= headers:
+  if TANGERINE_HEADERS <= headers: #Also works with Scotiabank
     return "Tangerine"
   return "Unknown"
 
@@ -44,6 +46,7 @@ class StatementReader(ABC):
   """Read statement rows using a bank-specific parser."""
 
   def read(self, rows: Iterable[Row], source, transactions, totals):
+    """Read and parse rows from a statement."""
     return read_rows(self, rows, source, transactions, totals)
 
   @abstractmethod
@@ -54,6 +57,7 @@ class StatementReader(ABC):
     self, raw_date, raw_amount, description, bank,
     *, account_type=None, account_id=None, transfer_details="",
   ) -> ParsedRow:
+    """Take values and create a standardized transaction."""
     try:
       transaction_date = datetime.strptime((raw_date or "").strip(), "%m/%d/%Y").date()
     except ValueError as error:
@@ -78,6 +82,7 @@ class RBCReader(StatementReader):
   """Parse RBC CAD transactions and retain account and description details."""
 
   def parse_row(self, row: Row) -> ParsedRow | None:
+    """Parse rows for RBC."""
     amount = (row.get("CAD$") or "").strip()
     if not amount and (row.get("USD$") or "").strip():
       return None
@@ -93,6 +98,7 @@ class TangerineReader(StatementReader):
   """Parse Tangerine transactions and retain the Name field for matching."""
 
   def parse_row(self, row: Row) -> ParsedRow:
+    """Parse rows for Tangerine."""
     return self.create_transaction(
       row.get("Date"), row.get("Amount"), (row.get("Memo") or "").strip(), "Tangerine",
       transfer_details=row.get("Name") or "",

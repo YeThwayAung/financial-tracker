@@ -1,6 +1,8 @@
+"""Read Apple Pay transactions collected in Google Sheets."""
+
 #pip install google-api-python-client google-auth-httplib2 google-auth-oauthlib
 from collections import defaultdict
-from datetime import datetime, time
+from datetime import datetime
 from pathlib import Path
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -10,7 +12,7 @@ from googleapiclient.discovery import build
 from categorizer import get_category
 from transaction import Transaction
 
-spreadsheet_id = "1-3FZFqmqwJUvteMzXYXlHu2s2lLof2bj4CZYFZAWZBk"
+SPREADSHEET_ID = "1-3FZFqmqwJUvteMzXYXlHu2s2lLof2bj4CZYFZAWZBk"
 
 # Start of AI snippet
 SCOPES = [
@@ -25,6 +27,7 @@ CREDENTIALS_FILE = BASE_DIR / "credentials.json"
 TOKEN_FILE = BASE_DIR / "token.json"
 
 def authenticate():
+    """Checks for Google credentials, otherwise prompts the user to log in."""
     creds = None
 
     if TOKEN_FILE.exists():
@@ -46,8 +49,9 @@ def authenticate():
     return creds
 
 
-def parse_sheet_date(raw_val: str):
-    cleaned = raw_val.strip()
+def parse_sheet_date(raw_date: str):
+    """Checks for valid date format in sheet, otherwise returns None."""
+    cleaned = raw_date.strip()
     if not cleaned:
         return None  # Handles blank cells like the TEST row
     for fmt in ("%m/%d/%Y", "%Y-%m-%d"):
@@ -58,12 +62,13 @@ def parse_sheet_date(raw_val: str):
     raise ValueError(f"Unrecognized date format: {cleaned!r}")
 
 def get_transactions():
+    """Gets Apple Pay transactions from the Google Sheet."""
     creds = authenticate()
 
     service = build("sheets", "v4", credentials=creds)
 
     response = service.spreadsheets().values().get(
-        spreadsheetId=spreadsheet_id,
+        spreadsheetId=SPREADSHEET_ID,
         range=RANGE,
         valueRenderOption="FORMATTED_VALUE"
     ).execute()

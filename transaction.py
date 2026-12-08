@@ -1,4 +1,4 @@
-# One bank or Apple Pay transaction
+"""Tag if transactions are imported from bank statements or Apple Pay."""
 
 from dataclasses import dataclass, field
 from datetime import date as Date
