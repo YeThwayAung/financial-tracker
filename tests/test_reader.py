@@ -1,8 +1,12 @@
+from collections import defaultdict
 from datetime import date
 
 import pytest
 
-from reader import detect_bank, read_transactions
+from reader import (
+  InvalidTransactionError, RBCReader, StatementReader, TangerineReader,
+  detect_bank, read_rows, read_transactions,
+)
 from transaction import Transaction
 
 RBC_HEADER = "Account Type,Account Number,Transaction Date,Cheque Number,Description 1,Description 2,CAD$,USD$"
@@ -105,3 +109,62 @@ def test_read_two_files_into_the_same_totals(tmp_path):
 
   assert len(transactions["purchases"]) == 2
   assert totals["purchases"] == pytest.approx(15.00)
+
+
+@pytest.mark.parametrize(
+  ("reader", "row", "bank"),
+  [
+    (RBCReader(), {
+      "Transaction Date": "9/1/2026", "CAD$": "-5.00",
+      "Description 1": "GROCERY STORE", "Description 2": "SECOND DESCRIPTION",
+      "Account Number": "DEMO-ACCOUNT", "Account Type": "Chequing",
+    }, "RBC"),
+    (TangerineReader(), {
+      "Date": "9/1/2026", "Amount": "-5.00", "Memo": "GROCERY STORE", "Name": "STORE NAME",
+    }, "Tangerine"),
+  ],
+)
+def test_statement_readers_share_parse_interface(reader, row, bank):
+  assert isinstance(reader, StatementReader)
+  kind, transaction = reader.parse_row(row)
+
+  assert kind == "purchases"
+  assert transaction.bank == bank
+  assert transaction.date == date(2026, 9, 1)
+  assert transaction.amount == 5
+  assert transaction.transfer_details == (row.get("Description 2") or row["Name"])
+  assert transaction.account_id == row.get("Account Number")
+
+
+def test_import_accepts_any_source_with_parse_row():
+  class ExampleParser:
+    def parse_row(self, row):
+      return "deposits", Transaction(date(2026, 9, 1), row["memo"], 20, "Other", "Example")
+
+  transactions, totals = read_rows(
+    ExampleParser(), [{"memo": "DEMO INCOME"}], "demo", defaultdict(list), defaultdict(float),
+  )
+  assert transactions["deposits"][0].description == "DEMO INCOME"
+  assert totals["deposits"] == 20
+
+
+@pytest.mark.parametrize(
+  ("raw_date", "amount", "message"),
+  [("not a date", "12.00", "date"), ("9/1/2026", "", "amount"), ("9/1/2026", "NaN", "amount")],
+)
+def test_invalid_statement_values_raise_custom_exception(raw_date, amount, message):
+  with pytest.raises(InvalidTransactionError, match=message):
+    TangerineReader().parse_row({"Date": raw_date, "Amount": amount, "Memo": "DEMO"})
+
+
+def test_bad_row_is_reported_and_following_row_is_imported(tmp_path, capsys):
+  path = write_csv(tmp_path, "invalid.csv", [
+    TANGERINE_HEADER,
+    "bad date,DEBIT,Demo,GROCERY,-10.00",
+    "9/2/2026,CREDIT,Demo,PAYROLL,25.00",
+  ])
+  transactions, totals = read_transactions(path)
+
+  assert transactions["purchases"] == []
+  assert totals["deposits"] == 25
+  assert "invalid.csv row 2: invalid or missing transaction date" in capsys.readouterr().out

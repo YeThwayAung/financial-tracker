@@ -1,104 +1,132 @@
-# Reads RBC bank statments
+"""Detect and import supported bank statements."""
 
 import csv
-import os
+from abc import ABC, abstractmethod
 from collections import defaultdict
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from typing import Iterable, Protocol
 
-from categorizer import all_categories, get_category, search_by_category, search_by_date
+from categorizer import get_category
 from transaction import Transaction
 
+Row = dict[str, str | None]
+ParsedRow = tuple[str, Transaction]
+
+RBC_HEADERS = {
+  "Account Type", "Account Number", "Transaction Date", "Cheque Number",
+  "Description 1", "Description 2", "CAD$", "USD$",
+}
+TANGERINE_HEADERS = {"Date", "Transaction", "Name", "Memo", "Amount"}
+
+
+class InvalidTransactionError(ValueError):
+  """A supported statement row has an invalid date or amount."""
+
+
+class RowParser(Protocol):
+  """Interface used by the import loop to parse rows from either bank."""
+
+  def parse_row(self, row: Row) -> ParsedRow | None:
+    ...
+
+
 def detect_bank(fieldnames):
-
-  header_set = set(fieldnames or [])
-  if {"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$",} <= header_set:
+  headers = set(fieldnames or [])
+  if RBC_HEADERS <= headers:
     return "RBC"
-  elif {"Date","Transaction","Name","Memo","Amount"} <= header_set:
+  if TANGERINE_HEADERS <= headers:
     return "Tangerine"
-  else:
-    return "Unknown"
+  return "Unknown"
 
-def create_transaction(date, description, amount, category, bank, account_type=None):
-  """Build a Transaction object from the parsed CSV values."""
-  return Transaction(date, description, amount, category, bank, account_type or None)
 
-def rbc(reader, transactions, totals):
+class StatementReader(ABC):
+  """Read statement rows using a bank-specific parser."""
 
-  for row in reader:
-    CAD = row["CAD$"].strip()
+  def read(self, rows: Iterable[Row], source, transactions, totals):
+    return read_rows(self, rows, source, transactions, totals)
 
-    if CAD:
-      amount = float(CAD)
-      description = row["Description 1"].strip()
-      date = datetime.strptime(row["Transaction Date"].strip(), "%m/%d/%Y").date()
+  @abstractmethod
+  def parse_row(self, row: Row) -> ParsedRow | None:
+    """Return a transaction and its group, or skip an unsupported row."""
 
-      # Purchases are negative, deposits are positive
-      kind = "deposits" if amount > 0 else "purchases"
-      amount = abs(amount)
+  def create_transaction(
+    self, raw_date, raw_amount, description, bank,
+    *, account_type=None, account_id=None, transfer_details="",
+  ) -> ParsedRow:
+    try:
+      transaction_date = datetime.strptime((raw_date or "").strip(), "%m/%d/%Y").date()
+    except ValueError as error:
+      raise InvalidTransactionError("invalid or missing transaction date") from error
 
-  
-      temp_transaction = create_transaction(date, description, amount, get_category(description), "RBC", row["Account Type"])  
-      transactions[kind].append(temp_transaction)
-      totals[kind] += amount
+    try:
+      amount = Decimal((raw_amount or "").strip())
+    except InvalidOperation as error:
+      raise InvalidTransactionError("invalid or missing amount") from error
+    if not amount.is_finite() or abs(amount) > Decimal("1e308"):
+      raise InvalidTransactionError("amount must be a finite supported number")
 
-  return transactions, totals
-
-def tangerine(reader, transactions, totals):
-
-  for row in reader:
-
-    amount = float(row["Amount"].strip())
-    description = row["Memo"].strip()
-    date = datetime.strptime(row["Date"].strip(), "%m/%d/%Y").date()
-
-    # Purchases are negative, deposits are positive
     kind = "deposits" if amount > 0 else "purchases"
-    amount = abs(amount)
-
-    temp_transaction = create_transaction(date, description, amount, get_category(description), "Tangerine")
-    transactions[kind].append(temp_transaction)
-    totals[kind] += amount
-
-  return transactions, totals
+    transaction = Transaction(
+      transaction_date, description, float(abs(amount)), get_category(description), bank,
+      account_type=account_type, account_id=account_id, transfer_details=transfer_details,
+    )
+    return kind, transaction
 
 
-def unknown_bank(reader, transactions, totals):
-  """Skip CSVs from banks we don't support yet, without crashing the program."""
-  print("Unrecognized bank format, skipping this file (supported: RBC, Tangerine).")
+class RBCReader(StatementReader):
+  """Parse RBC CAD transactions and retain account and description details."""
+
+  def parse_row(self, row: Row) -> ParsedRow | None:
+    amount = (row.get("CAD$") or "").strip()
+    if not amount and (row.get("USD$") or "").strip():
+      return None
+    return self.create_transaction(
+      row.get("Transaction Date"), amount, (row.get("Description 1") or "").strip(), "RBC",
+      account_type=(row.get("Account Type") or "").strip() or None,
+      account_id=(row.get("Account Number") or "").strip() or None,
+      transfer_details=row.get("Description 2") or "",
+    )
+
+
+class TangerineReader(StatementReader):
+  """Parse Tangerine transactions and retain the Name field for matching."""
+
+  def parse_row(self, row: Row) -> ParsedRow:
+    return self.create_transaction(
+      row.get("Date"), row.get("Amount"), (row.get("Memo") or "").strip(), "Tangerine",
+      transfer_details=row.get("Name") or "",
+    )
+
+
+def read_rows(parser: RowParser, rows: Iterable[Row], source, transactions, totals):
+  """Accumulate rows from any parser implementing the row interface."""
+  for line_number, row in enumerate(rows, start=2):
+    try:
+      parsed = parser.parse_row(row)
+    except InvalidTransactionError as error:
+      print(f"Skipping {source} row {line_number}: {error}")
+      continue
+    if parsed is not None:
+      kind, transaction = parsed
+      transactions[kind].append(transaction)
+      totals[kind] += transaction.amount
   return transactions, totals
 
 
 def read_transactions(path, transactions=None, totals=None):
-  """Read one CSV and add its rows to (transactions, totals), grouped into "deposits" and "purchases".
-
-  Pass in existing transactions/totals to combine several files; leave them out to start fresh.
-  """
+  """Import one bank CSV, optionally adding to existing transactions and totals."""
   if transactions is None:
-    transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
+    transactions = defaultdict(list)
   if totals is None:
-    totals = defaultdict(float)       # "deposits" / "purchases" -> running total
+    totals = defaultdict(float)
 
-  with open(path, mode="r", newline="", encoding="utf-8-sig") as file:
-    reader = csv.DictReader(file)
-
-    bank = detect_bank(reader.fieldnames)
-
-    print(f"Detected bank: {bank}") #test
-
-    if bank == "RBC":
-      transactions, totals = rbc(reader, transactions, totals)
-
-    elif bank == "Tangerine":
-      transactions, totals = tangerine(reader, transactions, totals)
-
-    elif bank == "Unknown":
-      transactions, totals = unknown_bank(reader, transactions, totals)
-
-    else:
-      raise ValueError(f"Error")
-
-  return transactions, totals
-
-
-
-#moved logic to main.py
+  with open(path, newline="", encoding="utf-8-sig") as file:
+    rows = csv.DictReader(file)
+    bank = detect_bank(rows.fieldnames)
+    print(f"Detected bank: {bank}")
+    reader_type = {"RBC": RBCReader, "Tangerine": TangerineReader}.get(bank)
+    if reader_type is None:
+      print("Unrecognized bank format, skipping this file (supported: RBC, Tangerine).")
+      return transactions, totals
+    return reader_type().read(rows, path, transactions, totals)

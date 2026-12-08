@@ -6,6 +6,7 @@ from applepay import get_transactions
 from reader import read_transactions
 from categorizer import all_categories, search_by_category, search_by_date
 from duplicates import remove_duplicates
+from transfers import separate_internal_transfers
 from insights import compare_months, top_spending
 
 
@@ -67,7 +68,16 @@ def load_everything(loadapplepay=True):
   for csv_file in sorted(os.listdir(csv_folder)):
     if csv_file.lower().endswith(".csv"):
       transactions, totals = read_transactions(os.path.join(csv_folder, csv_file))
-      add_source(f"File {csv_file}", transactions, totals, all_transactions, all_totals)
+      add_source(f"File {csv_file} (before transfer matching)", transactions, totals,
+               all_transactions, all_totals)
+
+  pairs, ambiguous_count = separate_internal_transfers(all_transactions)
+  if pairs:
+    print(f"Excluded {len(pairs)} matched internal transfer/card payment pair(s).")
+  if ambiguous_count:
+    print(f"Kept {ambiguous_count} outgoing row(s) with ambiguous transfer matches.")
+  for kind in ("purchases", "deposits"):
+    all_totals[kind] = sum(item.amount for item in all_transactions[kind])
 
   # Apple Pay (Google Sheets), read once. Banks come first so we can spot duplicates:
   # a tap with Apple Pay is charged to a real card, so it can also be on a bank statement.

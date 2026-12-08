@@ -1,6 +1,6 @@
 # One bank or Apple Pay transaction
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date as Date
 
 
@@ -17,6 +17,9 @@ class Transaction:
   category: str
   bank: str                       # "RBC", "Tangerine" or "Apple Pay"
   account_type: str | None = None  # e.g. "Chequing" or the Apple Pay card name
+
+  account_id: str | None = field(default=None, repr=False, compare=False)
+  transfer_details: str = field(default="", repr=False, compare=False)
 
   def in_month(self, year, month):
     """True if this transaction happened in the given month."""
