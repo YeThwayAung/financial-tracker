@@ -56,7 +56,7 @@ def add_source(name, transactions, totals, all_transactions, all_totals):
     all_totals[kind] += amount
 
 
-def load_everything():
+def load_everything(loadapplepay=True):
   """Load every bank CSV, then Apple Pay without the purchases the banks already have."""
   # Every source gets merged into these, so the searches see all transactions
   all_transactions = defaultdict(list)  # "deposits" / "purchases" -> list of transactions
@@ -71,20 +71,25 @@ def load_everything():
 
   # Apple Pay (Google Sheets), read once. Banks come first so we can spot duplicates:
   # a tap with Apple Pay is charged to a real card, so it can also be on a bank statement.
-  apple_transactions, _ = get_transactions()
-  new, duplicates = remove_duplicates(apple_transactions["purchases"], all_transactions["purchases"])
 
-  apple_transactions["purchases"] = new
-  apple_totals = defaultdict(float)
-  for kind, items in apple_transactions.items():
-    apple_totals[kind] = sum(item.amount for item in items)
+  if loadapplepay:
+    apple_transactions, _ = get_transactions()
+    new, duplicates = remove_duplicates(apple_transactions["purchases"], all_transactions["purchases"])
 
-  add_source("Apple Pay", apple_transactions, apple_totals, all_transactions, all_totals)
-  if duplicates:
-    print(f"Skipped {len(duplicates)} Apple Pay purchase(s) already on a bank statement:")
-    for item in duplicates:
-      print(f"  {item}")
-    print("------------")
+    apple_transactions["purchases"] = new
+    apple_totals = defaultdict(float)
+    for kind, items in apple_transactions.items():
+      apple_totals[kind] = sum(item.amount for item in items)
+
+    add_source("Apple Pay", apple_transactions, apple_totals, all_transactions, all_totals)
+    if duplicates:
+      print(f"Skipped {len(duplicates)} Apple Pay purchase(s) already on a bank statement:")
+      for item in duplicates:
+        print(f"  {item}")
+      print("------------")
+
+    else:
+      pass
 
   print(f"Complete Total CAD spent: ${all_totals['purchases']:.2f}")
   print(f"Complete Total CAD deposited: ${all_totals['deposits']:.2f}")
@@ -94,7 +99,28 @@ def load_everything():
 
 
 def main():
-  all_transactions, all_totals = load_everything()  # load once, then search as often as you like
+
+  #Check if credentials.json and token.json exist. If not ask user if they want to authenticate or not
+  applepay = False
+  while True:
+    if not (os.path.exists("credentials.json") and os.path.exists("token.json")):
+      print("Credentials for Google Sheets API not found (required for Apple Pay).")
+      applepay_choice = input("Wha would you like to do?\n  1. Authenticate with Google (Opens browser and asks you to log in with google account)\n  2. Skip Apple Pay")
+
+      if applepay_choice == "1":
+        applepay = True
+        break
+      elif applepay_choice == "2":
+        applepay = False
+        break
+      else:
+        print("Invalid choice, please pick 1 or 2.")
+
+    else:
+      applepay = True
+      break
+
+  all_transactions, all_totals = load_everything(applepay)  # load once, then search as often as you like
 
   while True:
     print("\nWhat would you like to do?")
