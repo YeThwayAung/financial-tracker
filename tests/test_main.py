@@ -1,10 +1,13 @@
 """Exercise startup choices and recovery using synthetic bank data."""
 
+import pytest
+
 import main
 
 
-def test_bank_only_is_default_on_every_run(monkeypatch):
-  answers = iter(["", "q"])
+@pytest.mark.parametrize(("choice", "expected"), [("1", True), ("2", False)])
+def test_startup_uses_numbered_apple_pay_choice(monkeypatch, choice, expected):
+  answers = iter(["invalid", choice, "q"])
   selected_sources = []
   monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
 
@@ -15,7 +18,7 @@ def test_bank_only_is_default_on_every_run(monkeypatch):
   monkeypatch.setattr(main, "load_everything", fake_load)
   main.main()
 
-  assert selected_sources == [False]
+  assert selected_sources == [expected]
 
 
 def test_missing_bank_folder_has_clear_message(tmp_path, monkeypatch, capsys):

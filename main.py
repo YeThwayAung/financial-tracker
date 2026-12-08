@@ -1,8 +1,7 @@
 """Load transaction sources and run the terminal spending menu."""
-
 from collections import defaultdict
 from datetime import datetime
-from pathlib import Path
+import os
 
 from google.auth.exceptions import GoogleAuthError
 from googleapiclient.errors import Error as GoogleApiError
@@ -70,17 +69,18 @@ def load_everything(loadapplepay=True):
   all_totals = defaultdict(float)       # "deposits" / "purchases" -> combined total
 
   # Every bank CSV in the csv/ folder (.csv and .CSV)
-  csv_folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
+  csv_folder = os.path.join(os.path.dirname(os.path.realpath(__file__)), "csv")
   try:
-    statement_paths = sorted(csv_folder.iterdir())
+    csv_files = sorted(os.listdir(csv_folder))
   except FileNotFoundError:
     print("No csv/ folder found.")
-    statement_paths = []
+    csv_files = []
 
-  for csv_file in statement_paths:
-    if csv_file.is_file() and csv_file.suffix.lower() == ".csv":
-      transactions, totals = read_transactions(csv_file)
-      add_source(f"File {csv_file.name} (before transfer matching)", transactions, totals,
+  for csv_file in csv_files:
+    statement_path = os.path.join(csv_folder, csv_file)
+    if csv_file.lower().endswith(".csv") and os.path.isfile(statement_path):
+      transactions, totals = read_transactions(statement_path)
+      add_source(f"File {csv_file} (before transfer matching)", transactions, totals,
                  all_transactions, all_totals)
 
   pairs, ambiguous_count = separate_internal_transfers(all_transactions)
@@ -98,7 +98,7 @@ def load_everything(loadapplepay=True):
     try:
       apple_transactions, _ = get_transactions()
     except (GoogleAuthError, GoogleApiError, OAuth2Error, OSError, ValueError):
-      print("Could not import Apple Pay.")
+      print("Could not import Apple Pay. Continuing with bank statements only.")
     else:
       new_purchases, duplicates = remove_duplicates(
         apple_transactions["purchases"], all_transactions["purchases"],
@@ -123,29 +123,24 @@ def load_everything(loadapplepay=True):
 
 
 def ask_apple_pay():
-  """Ask user if they want to include Apple Pay and log into Google."""
+  """Return whether the user chose to include Apple Pay."""
   while True:
-    if not (os.path.exists("credentials.json") and os.path.exists("token.json")):
-      print("Credentials for Google Sheets API not found (required for Apple Pay).")
-      applepay_choice = input("Wha would you like to do?\n  1. Authenticate with Google (Opens browser and asks you to log in with google account)\n  2. Skip Apple Pay")
-
-      if applepay_choice == "1":
-        applepay = True
-        break
-      elif applepay_choice == "2":
-        applepay = False
-        break
-      else:
-        print("Invalid choice, please pick 1 or 2.")
-
-    else:
-      applepay = True
-      break
+    choice = input(
+      "What would you like to do?\n"
+      "  1. Include Apple Pay (authenticate with Google if needed)\n"
+      "  2. Skip Apple Pay\n"
+      "Choose 1 or 2: "
+    ).strip()
+    if choice == "1":
+      return True
+    if choice == "2":
+      return False
+    print("Invalid choice, please pick 1 or 2.")
 
 
 def main():
   """Loads all financial data and asks user for what reports they want."""
-  
+
   include_apple_pay = ask_apple_pay()
 
   all_transactions, all_totals = load_everything(include_apple_pay)
