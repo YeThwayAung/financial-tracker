@@ -1,6 +1,6 @@
 # Finance Tracker
 
-Project by Aayan Ahmed and YeThway Aung.
+Project by Aayan Ahmed(@AayanAhmed040) and Ye Thway Aung.
 
 Finance Tracker: A financial tracker project using the command line. This project takes bank statments from CSV files or Apple Pay transactions using Google Sheets API and Apple Shortcuts, and lets you generate reports based on category, date, spending, and monthly comparison.
 
